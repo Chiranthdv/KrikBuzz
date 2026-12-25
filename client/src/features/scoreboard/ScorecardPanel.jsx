@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { buildPlayerMap } from './ScoreboardHeader.jsx';
+import { CricketBallIcon, CricketBatIcon } from './LiveMatchStrip.jsx';
 
 function formatOvers(legalBalls) {
   const safe = Math.max(0, Math.floor(legalBalls || 0));
@@ -84,9 +85,11 @@ export default function ScorecardPanel({ match, scorecardAsOfSeq = null }) {
                   return (
                     <tr key={b.playerId} className={isStriker ? 'bg-teal-50/50' : ''}>
                       <td className="py-2.5 pr-2 font-semibold text-slate-800">
-                        {p?.name || b.playerId}
-                        {isStriker && <span className="ml-1 font-extrabold text-teal-600">*</span>}
-                        {b.out && <span className="ml-1.5 text-[10px] font-medium text-rose-600">out</span>}
+                        <span className="inline-flex items-center gap-1.5">
+                          <span>{p?.name || b.playerId}</span>
+                          {isStriker && <CricketBatIcon className="h-3.5 w-3.5 shrink-0" />}
+                          {b.out && <span className="text-[10px] font-medium text-rose-600">out</span>}
+                        </span>
                       </td>
                       <td className="font-mono-num px-2 py-2.5 text-right font-bold text-slate-900">{b.runs}</td>
                       <td className="font-mono-num px-2 py-2.5 text-right text-slate-500">{b.balls}</td>
@@ -114,11 +117,19 @@ export default function ScorecardPanel({ match, scorecardAsOfSeq = null }) {
               <tbody className="divide-y divide-slate-100">
                 {(currentCard.bowlerStats || []).map((bw) => {
                   const p = playerMap.get(bw.playerId);
+                  const isCurrentBowler =
+                    bw.playerId === match?.inningsState?.currentBowlerId &&
+                    currentCard.status === 'in_progress';
                   const econ =
                     bw.legalBalls > 0 ? ((bw.runs * 6) / bw.legalBalls).toFixed(2) : '0.00';
                   return (
-                    <tr key={bw.playerId}>
-                      <td className="py-2.5 pr-2 font-semibold text-slate-800">{p?.name || bw.playerId}</td>
+                    <tr key={bw.playerId} className={isCurrentBowler ? 'bg-rose-50/40' : ''}>
+                      <td className="py-2.5 pr-2 font-semibold text-slate-800">
+                        <span className="inline-flex items-center gap-1.5">
+                          <span>{p?.name || bw.playerId}</span>
+                          {isCurrentBowler && <CricketBallIcon className="h-3.5 w-3.5 shrink-0" />}
+                        </span>
+                      </td>
                       <td className="font-mono-num px-2 py-2.5 text-right text-slate-600">
                         {formatOvers(bw.legalBalls)}
                       </td>

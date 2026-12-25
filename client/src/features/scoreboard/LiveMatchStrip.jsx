@@ -6,9 +6,16 @@ function formatOvers(legalBalls = 0) {
 
 function buildOverStrip(balls = [], match) {
   if (!match) return { prevOver: null, currentOver: { over: 1, balls: [], emptySlots: 6, runs: 0 } };
-  const sameInnings = balls.filter(
-    (b) => b.cycleId === match.cycleId && b.innings === match.innings
-  );
+  // Deduplicate by seq defensively so no ball can ever render twice
+  const seen = new Set();
+  const sameInnings = [];
+  for (const b of balls) {
+    if (b.cycleId !== match.cycleId || b.innings !== match.innings) continue;
+    if (seen.has(b.seq)) continue;
+    seen.add(b.seq);
+    sameInnings.push(b);
+  }
+  sameInnings.sort((a, b) => a.seq - b.seq);
   const legalBalls = match.score?.legalBalls || 0;
   const currentOverNum = Math.min(20, Math.floor(legalBalls / 6) + 1);
   const currentBalls = sameInnings.filter((b) => b.over === currentOverNum);
@@ -33,6 +40,51 @@ function buildOverStrip(balls = [], match) {
       runs: currentRuns,
     },
   };
+}
+
+export function CricketBatIcon({ className = 'h-3.5 w-3.5' }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-label="On strike"
+      role="img"
+      className={className}
+    >
+      <title>On strike</title>
+      <path
+        d="M17.5 3.5l3 3M14.5 6.5l3 3-8.8 8.8a2 2 0 01-2.8 0l-1.2-1.2a2 2 0 010-2.8L14.5 6.5z"
+        fill="#f59e0b"
+        stroke="#b45309"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path d="M16 5l3-3" stroke="#78350f" strokeWidth="2.2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function CricketBallIcon({ className = 'h-3.5 w-3.5' }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-label="Bowling"
+      role="img"
+      className={className}
+    >
+      <title>Bowling</title>
+      <circle cx="12" cy="12" r="8.5" fill="#e11d48" stroke="#9f1239" strokeWidth="1.5" />
+      <path
+        d="M7.5 5.8c2.2 2.4 2.2 10 0 12.4M16.5 5.8c-2.2 2.4-2.2 10 0 12.4"
+        stroke="#fff1f2"
+        strokeWidth="1.3"
+        strokeDasharray="1.8 1.5"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
 }
 
 /**
@@ -74,9 +126,9 @@ export default function LiveMatchStrip({ match, balls }) {
             {striker ? striker.name.split(' ').map((w) => w[0]).join('').slice(0, 2) : '—'}
           </div>
           <div className="min-w-0">
-            <div className="truncate text-xs font-bold text-slate-900">
-              {striker?.name || 'Striker'}
-              <span className="ml-1 text-teal-600">*</span>
+            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
+              <span className="truncate">{striker?.name || 'Striker'}</span>
+              <CricketBatIcon className="h-3.5 w-3.5 shrink-0" />
             </div>
             <div className="font-mono-num text-xs text-slate-600">
               <strong className="font-bold text-slate-900">{strikerStat?.runs ?? 0}</strong>{' '}
@@ -107,8 +159,9 @@ export default function LiveMatchStrip({ match, balls }) {
             {bowler ? bowler.name.split(' ').map((w) => w[0]).join('').slice(0, 2) : '—'}
           </div>
           <div className="min-w-0">
-            <div className="truncate text-xs font-bold text-slate-900">
-              {bowler?.name || 'Bowler'}
+            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
+              <span className="truncate">{bowler?.name || 'Bowler'}</span>
+              <CricketBallIcon className="h-3.5 w-3.5 shrink-0" />
             </div>
             <div className="font-mono-num text-xs text-slate-600">
               <strong className="font-bold text-rose-600">
@@ -122,12 +175,12 @@ export default function LiveMatchStrip({ match, balls }) {
 
       {/* Over-by-over ball strip (CREX style: Prev Over | Current Over + empty slots) */}
       <div
-        className="scroll-slim mt-3 flex items-center gap-2 overflow-x-auto pb-0.5"
+        className="scroll-slim mt-3 flex items-center gap-1.5 overflow-x-auto pb-0.5"
         aria-label={`Over ${overStrip.currentOver.over} deliveries`}
       >
         {overStrip.prevOver && (
-          <div className="flex shrink-0 items-center gap-1.5 opacity-80">
-            <span className="whitespace-nowrap text-[11px] font-semibold text-slate-500">
+          <div className="flex shrink-0 items-center gap-1 opacity-80">
+            <span className="mr-0.5 whitespace-nowrap text-[11px] font-semibold text-slate-500">
               Over {overStrip.prevOver.over}
             </span>
             {overStrip.prevOver.balls.map((b) => {
@@ -135,21 +188,21 @@ export default function LiveMatchStrip({ match, balls }) {
               return (
                 <span
                   key={b.seq}
-                  className={`font-mono-num flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] ring-1 ${chip.cls}`}
+                  className={`font-mono-num flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] ring-1 ${chip.cls}`}
                 >
                   {chip.label}
                 </span>
               );
             })}
-            <span className="font-mono-num ml-0.5 text-xs font-bold text-slate-500">
+            <span className="font-mono-num ml-0.5 whitespace-nowrap text-[11px] font-bold text-slate-500">
               = {overStrip.prevOver.runs}
             </span>
-            <span className="mx-2 h-5 w-px bg-slate-300" aria-hidden="true" />
+            <span className="mx-1.5 h-4 w-px bg-slate-300" aria-hidden="true" />
           </div>
         )}
 
-        <div className="flex shrink-0 items-center gap-1.5">
-          <span className="whitespace-nowrap text-[11px] font-bold text-teal-700">
+        <div className="flex shrink-0 items-center gap-1">
+          <span className="mr-0.5 whitespace-nowrap text-[11px] font-bold text-teal-700">
             Over {overStrip.currentOver.over}
           </span>
           {overStrip.currentOver.balls.map((b) => {
@@ -157,7 +210,7 @@ export default function LiveMatchStrip({ match, balls }) {
             return (
               <span
                 key={b.seq}
-                className={`font-mono-num flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] ring-1 ${chip.cls}`}
+                className={`font-mono-num flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] ring-1 ${chip.cls}`}
               >
                 {chip.label}
               </span>
@@ -167,11 +220,11 @@ export default function LiveMatchStrip({ match, balls }) {
             <span
               key={`empty-${overStrip.currentOver.over}-${idx}`}
               aria-label="Upcoming ball"
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-dashed border-slate-300 bg-slate-50"
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-dashed border-slate-300 bg-slate-50"
             />
           ))}
           {overStrip.currentOver.balls.length > 0 && (
-            <span className="font-mono-num ml-0.5 text-xs font-bold text-teal-700">
+            <span className="font-mono-num ml-0.5 whitespace-nowrap text-[11px] font-bold text-teal-700">
               = {overStrip.currentOver.runs}
             </span>
           )}

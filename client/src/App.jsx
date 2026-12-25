@@ -60,7 +60,7 @@ export default function App() {
         dispatch({
           type: 'SET_LEADERBOARD',
           leaderboard: lbRes.value.data.leaderboard,
-          version: cardRes.status === 'fulfilled' ? cardRes.value.data.asOfSeq : 0,
+          version: 0,
         });
       }
       if (chatRes.status === 'fulfilled') {
@@ -440,7 +440,7 @@ export default function App() {
       <footer className="mt-8 border-t border-slate-200 bg-white">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 py-5 text-xs text-slate-500 sm:flex-row sm:px-5">
           <div className="text-center sm:text-left">
-            <span className="font-bold text-slate-800">Krikbuzz Live</span> · Simulated T20 match centre with fictional teams (<span className="font-medium">Azure Strikers</span> vs <span className="font-medium">Ember Titans</span>).
+            <span className="font-bold text-slate-800">Krikbuzz Live</span> · Simulated T20 Match Centre · Real-time WebSocket replay & grounded AI
           </div>
           <div className="flex flex-wrap items-center justify-center gap-4">
             {['live', 'scorecard', 'leaderboard', 'chat', 'ask'].map((id) => (

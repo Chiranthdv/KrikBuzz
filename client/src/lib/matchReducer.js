@@ -36,6 +36,9 @@ function applySingleBall(state, ball) {
   if (state.lastAppliedSeq > 0 && ball.seq <= state.lastAppliedSeq) {
     return state;
   }
+  if (state.balls.some((b) => b.seq === ball.seq)) {
+    return state;
+  }
 
   // Detect gap strictly -> hook closes socket and reconnects from lastAppliedSeq
   if (state.lastAppliedSeq > 0 && ball.seq > state.lastAppliedSeq + 1) {

@@ -14,7 +14,8 @@ import {
   createInitialMatchDocument,
   generateOutcomeKey,
 } from './engine.js';
-import { DEMO_MATCH_ID, DEMO_MATCH_NAME, SIMULATED_TEAMS } from './roster.js';
+import { DEMO_MATCH_ID, DEMO_MATCH_NAME, SIMULATED_TEAMS, buildPlayerDirectory } from './roster.js';
+import { buildFallbackCommentary } from '../ai/commentary.js';
 import { withTransaction } from '../config/mongo.js';
 import { enqueueOutboxEvent } from '../jobs/outbox.js';
 import { createLeaseManager } from '../jobs/leases.js';
@@ -179,6 +180,15 @@ export function createMatchSimulator({
         conflictErr.errorLabels = ['TransientTransactionError'];
         throw conflictErr;
       }
+
+      // Populate instant, honestly labeled factual fallback so UI never stalls on "Commentary arriving…"
+      // The async AI worker overwrites this with genuine source:"ai" when the LLM succeeds.
+      const playerDir = buildPlayerDirectory(matchDoc.teams);
+      result.ball.commentary = {
+        text: buildFallbackCommentary(result.ball, playerDir),
+        source: 'fallback',
+        status: 'fallback',
+      };
 
       // Insert immutable ball record
       await BallModel.create([result.ball], { session });

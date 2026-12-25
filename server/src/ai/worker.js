@@ -80,7 +80,13 @@ export function createAiWorker({
 
     if (!jobUpdated) return; // Lost lease; discard stale completion
 
-    // Never overwrite an already-genuine AI line with a fallback
+    // Only update MongoDB & broadcast when genuine AI succeeds, OR if the ball has no commentary yet.
+    // Eliminates redundant fallback outbox publishes on free-tier MongoDB/Redis!
+    const needsFallbackWrite = result.source !== 'ai' && !ball.commentary?.text;
+    if (result.source !== 'ai' && !needsFallbackWrite) {
+      return;
+    }
+
     const ballFilter =
       result.source === 'ai'
         ? { matchId: job.matchId, seq: job.seq }
