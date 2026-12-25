@@ -98,8 +98,8 @@ export function matchReducer(state, action) {
     case 'SET_SNAPSHOT': {
       const incoming = action.match;
       if (!incoming) return state;
-      // Never let a stale snapshot overwrite a newer live seq
-      if (state.match && state.lastAppliedSeq > incoming.lastSeq) {
+      // Allow authoritative bootstrap/policy-reset snapshots to replace a stale cached DB state
+      if (!action.force && state.match && state.lastAppliedSeq > incoming.lastSeq) {
         return {
           ...state,
           match: {
@@ -109,10 +109,14 @@ export function matchReducer(state, action) {
           summaries: action.summaries || state.summaries,
         };
       }
+      const isReset = Boolean(action.force && state.lastAppliedSeq > (incoming.lastSeq || 0));
       return {
         ...state,
         match: incoming,
-        lastAppliedSeq: Math.max(state.lastAppliedSeq, incoming.lastSeq || 0),
+        balls: isReset ? [] : state.balls,
+        lastAppliedSeq: action.force
+          ? incoming.lastSeq || 0
+          : Math.max(state.lastAppliedSeq, incoming.lastSeq || 0),
         summaries: action.summaries || state.summaries,
         gapDetected: false,
         lastUpdatedAt: new Date().toISOString(),

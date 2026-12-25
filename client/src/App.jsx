@@ -12,6 +12,8 @@ import {
 } from './lib/matchReducer.js';
 import { useMatchSocket } from './hooks/useMatchSocket.js';
 import ScoreboardHeader from './features/scoreboard/ScoreboardHeader.jsx';
+import LiveMatchStrip from './features/scoreboard/LiveMatchStrip.jsx';
+import ProjectedScoreCard from './features/scoreboard/ProjectedScoreCard.jsx';
 import ScorecardPanel from './features/scoreboard/ScorecardPanel.jsx';
 import BallFeed from './features/feed/BallFeed.jsx';
 import PredictionsPanel from './features/predictions/PredictionsPanel.jsx';
@@ -20,20 +22,14 @@ import AskPanel from './features/ask/AskPanel.jsx';
 import AuthModal from './features/auth/AuthModal.jsx';
 
 const MATCH_ID = 'demo';
-const MOBILE_TABS = [
-  { id: 'feed', label: 'Live' },
-  { id: 'scorecard', label: 'Card' },
-  { id: 'predict', label: 'Predict' },
-  { id: 'chat', label: 'Chat' },
-  { id: 'ask', label: 'Ask AI' },
-];
 
 export default function App() {
   const [state, dispatch] = useReducer(matchReducer, undefined, createInitialMatchState);
   const [booted, setBooted] = useState(false);
   const [bootError, setBootError] = useState(null);
   const [initialSince, setInitialSince] = useState(0);
-  const [activeTab, setActiveTab] = useState('feed');
+  const [activeTab, setActiveTab] = useState('live'); // live | scorecard | leaderboard | chat | ask
+  const [sideTab, setSideTab] = useState('chat'); // chat | ask (in Live view right sidebar)
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [simBusy, setSimBusy] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -43,12 +39,15 @@ export default function App() {
   const user = auth?.user || null;
   const token = auth?.token || null;
 
-  const handleAuthExpired = useCallback((message = 'Your session expired. Please sign in again.') => {
-    clearStoredAuth();
-    setAuth(null);
-    setAuthModalMessage(message);
-    setAuthModalOpen(true);
-  }, []);
+  const handleAuthExpired = useCallback(
+    (message = 'Your session expired. Please sign in again.') => {
+      clearStoredAuth();
+      setAuth(null);
+      setAuthModalMessage(message);
+      setAuthModalOpen(true);
+    },
+    []
+  );
 
   const refreshAdjuncts = useCallback(async () => {
     try {
@@ -96,19 +95,18 @@ export default function App() {
     }
 
     try {
-      // Initial load order per PDF p. 6: fetch snapshot FIRST, then open socket with its lastSeq
       const { data } = await api.getMatch(MATCH_ID);
       const snapshot = data.match;
       dispatch({
         type: 'SET_SNAPSHOT',
         match: snapshot,
         summaries: data.summaries || [],
+        force: true,
       });
       setInitialSince(snapshot.lastSeq || 0);
       setBooted(true);
 
-      // Load recent historical balls separately without overwriting newer snapshot scores
-      const historyFrom = Math.max(0, (snapshot.lastSeq || 0) - 30);
+      const historyFrom = Math.max(0, (snapshot.lastSeq || 0) - 36);
       api
         .getBallsSince(MATCH_ID, historyFrom)
         .then((res) => dispatch({ type: 'SET_HISTORY_BALLS', balls: res.data.balls }))
@@ -124,7 +122,6 @@ export default function App() {
     void bootstrap();
   }, [bootstrap]);
 
-  // Refresh user predictions when auth state changes OR when leaderboard settles a new version
   useEffect(() => {
     if (!token) {
       dispatch({ type: 'SET_MY_PREDICTIONS', predictions: [] });
@@ -138,7 +135,6 @@ export default function App() {
       });
   }, [token, state.leaderboardVersion, handleAuthExpired]);
 
-  // Refresh scorecard on every live ball so banner and scorecard snapshot stay in lockstep
   useEffect(() => {
     if (!booted || !state.lastAppliedSeq) return;
     api
@@ -203,47 +199,55 @@ export default function App() {
     setAuthModalMessage(null);
   }
 
+  const openAuth = () => {
+    setAuthModalMessage(null);
+    setAuthModalOpen(true);
+  };
+
   return (
-    <div className="min-h-screen bg-[#080d17] text-slate-100">
+    <div className="flex min-h-screen flex-col bg-[#f3f6fa] text-slate-900">
       <ScoreboardHeader
         match={state.match}
-        balls={state.balls}
         wsStatus={wsStatus}
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
         user={user}
-        onOpenAuth={() => setAuthModalOpen(true)}
+        onOpenAuth={openAuth}
         onLogout={handleLogout}
         onSimulateOne={handleSimulateOne}
         simBusy={simBusy}
       />
 
-      {bootError && !state.match ? (
-        <main className="mx-auto max-w-md px-4 py-16 text-center">
-          <div className="rounded-2xl border border-rose-500/30 bg-rose-950/20 p-6">
-            <h1 className="text-base font-bold text-white">Connection Error</h1>
-            <p className="mt-2 text-xs text-rose-200">{bootError}</p>
-            <button
-              type="button"
-              onClick={bootstrap}
-              className="mt-4 rounded-xl bg-teal-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-teal-400"
-            >
-              Retry
-            </button>
+      <main className="mx-auto w-full max-w-7xl flex-1 px-3 py-4 sm:px-5">
+        {bootError && !state.match ? (
+          <div className="mx-auto max-w-md py-16 text-center">
+            <div className="rounded-2xl border border-rose-200 bg-white p-6 shadow-sm">
+              <h1 className="text-base font-bold text-slate-900">Connection Error</h1>
+              <p className="mt-2 text-xs text-rose-600">{bootError}</p>
+              <button
+                type="button"
+                onClick={bootstrap}
+                className="mt-4 rounded-xl bg-[#0d1c2e] px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
+              >
+                Retry
+              </button>
+            </div>
           </div>
-        </main>
-      ) : !state.match ? (
-        <main className="mx-auto max-w-7xl px-4 py-10">
+        ) : !state.match ? (
           <div className="space-y-3">
-            <div className="h-24 animate-pulse rounded-2xl bg-slate-900" />
-            <div className="h-24 animate-pulse rounded-2xl bg-slate-900" />
-            <div className="h-24 animate-pulse rounded-2xl bg-slate-900" />
+            <div className="h-28 animate-pulse rounded-2xl bg-slate-200/80" />
+            <div className="h-64 animate-pulse rounded-2xl bg-slate-200/80" />
           </div>
-        </main>
-      ) : (
-        <main className="mx-auto max-w-7xl px-3 pb-24 pt-4 sm:px-5 lg:pb-8">
-          {/* Desktop 3-column layout; Mobile uses bottom navigation */}
+        ) : activeTab === 'scorecard' ? (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            {/* Left column: Predict + Leaderboard */}
-            <aside className={`${activeTab === 'predict' ? 'block' : 'hidden'} lg:col-span-3 lg:block`}>
+            <div className="lg:col-span-8">
+              <ScorecardPanel
+                match={state.match}
+                scorecardAsOfSeq={state.scorecardAsOfSeq}
+              />
+            </div>
+            <aside className="space-y-4 lg:col-span-4">
+              <ProjectedScoreCard match={state.match} />
               <PredictionsPanel
                 match={state.match}
                 user={user}
@@ -253,110 +257,208 @@ export default function App() {
                 onPredictionCreated={(pred) =>
                   dispatch({ type: 'ADD_MY_PREDICTION', prediction: pred })
                 }
-                onOpenAuth={() => {
-                  setAuthModalMessage(null);
-                  setAuthModalOpen(true);
-                }}
+                onOpenAuth={openAuth}
+                onAuthExpired={handleAuthExpired}
+                compactLeaderboard
+                onViewAllLeaderboard={() => setActiveTab('leaderboard')}
+              />
+            </aside>
+          </div>
+        ) : activeTab === 'leaderboard' ? (
+          <div className="mx-auto max-w-2xl">
+            <PredictionsPanel
+              match={state.match}
+              user={user}
+              token={token}
+              leaderboard={state.leaderboard}
+              myPredictions={state.myPredictions}
+              onPredictionCreated={(pred) =>
+                dispatch({ type: 'ADD_MY_PREDICTION', prediction: pred })
+              }
+              onOpenAuth={openAuth}
+              onAuthExpired={handleAuthExpired}
+              showLeaderboard
+              compactLeaderboard={false}
+            />
+          </div>
+        ) : activeTab === 'chat' ? (
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            <div className="lg:col-span-8">
+              <ChatPanel
+                matchId={MATCH_ID}
+                user={user}
+                token={token}
+                messages={state.chatMessages}
+                onOpenAuth={openAuth}
+                onAuthExpired={handleAuthExpired}
+                tall
+              />
+            </div>
+            <aside className="space-y-4 lg:col-span-4">
+              <ProjectedScoreCard match={state.match} />
+              <AskPanel matchId={MATCH_ID} token={token} />
+            </aside>
+          </div>
+        ) : activeTab === 'ask' ? (
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            <div className="lg:col-span-8">
+              <AskPanel matchId={MATCH_ID} token={token} />
+            </div>
+            <aside className="space-y-4 lg:col-span-4">
+              <ProjectedScoreCard match={state.match} />
+              <ChatPanel
+                matchId={MATCH_ID}
+                user={user}
+                token={token}
+                messages={state.chatMessages}
+                onOpenAuth={openAuth}
                 onAuthExpired={handleAuthExpired}
               />
             </aside>
-
-            {/* Center column: Live Feed / Scorecard */}
-            <div
-              className={`${
-                activeTab === 'feed' || activeTab === 'scorecard' ? 'block' : 'hidden'
-              } space-y-4 lg:col-span-5 lg:block`}
-            >
-              <div className="hidden gap-2 lg:flex">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('feed')}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                    activeTab !== 'scorecard'
-                      ? 'bg-teal-500 text-slate-950'
-                      : 'bg-slate-900 text-slate-400 hover:text-white'
-                  }`}
-                >
-                  Live Ball Feed
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('scorecard')}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                    activeTab === 'scorecard'
-                      ? 'bg-teal-500 text-slate-950'
-                      : 'bg-slate-900 text-slate-400 hover:text-white'
-                  }`}
-                >
-                  Scorecard
-                </button>
-              </div>
-
-              {activeTab === 'scorecard' ? (
-                <ScorecardPanel
-                  match={state.match}
-                  scorecardAsOfSeq={state.scorecardAsOfSeq}
-                />
-              ) : (
-                <BallFeed
-                  match={state.match}
-                  balls={state.balls}
-                  summaries={state.summaries}
-                  onLoadOlder={handleLoadOlder}
-                  loadingOlder={loadingOlder}
-                />
-              )}
+          </div>
+        ) : (
+          /* Default CREX-inspired balanced 8 / 4 Live View */
+          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
+            {/* Main column: Active batters/bowler + Over strip + Commentary */}
+            <div className="space-y-4 lg:col-span-8">
+              <LiveMatchStrip match={state.match} balls={state.balls} />
+              <BallFeed
+                match={state.match}
+                balls={state.balls}
+                summaries={state.summaries}
+                onLoadOlder={handleLoadOlder}
+                loadingOlder={loadingOlder}
+              />
             </div>
 
-            {/* Right column: Ask AI + Moderated Chat */}
-            <aside className={`${activeTab === 'chat' || activeTab === 'ask' ? 'block' : 'hidden'} space-y-4 lg:col-span-4 lg:block`}>
-              <div className={activeTab === 'chat' ? 'hidden lg:block' : 'block'}>
-                <AskPanel matchId={MATCH_ID} token={token} />
+            {/* Right sidebar: Predict + Projected Score + Tabbed Chat/Ask + Compact Board */}
+            <aside className="space-y-4 lg:col-span-4">
+              <PredictionsPanel
+                match={state.match}
+                user={user}
+                token={token}
+                leaderboard={state.leaderboard}
+                myPredictions={state.myPredictions}
+                onPredictionCreated={(pred) =>
+                  dispatch({ type: 'ADD_MY_PREDICTION', prediction: pred })
+                }
+                onOpenAuth={openAuth}
+                onAuthExpired={handleAuthExpired}
+                showLeaderboard={false}
+              />
+
+              <ProjectedScoreCard match={state.match} />
+
+              {/* Unified Fan Chat / Ask AI sidebar tabs to keep height compact */}
+              <div className="space-y-2">
+                <div className="grid grid-cols-2 rounded-xl border border-slate-200 bg-white p-1 shadow-xs">
+                  {[
+                    { id: 'chat', label: 'Fan Chat' },
+                    { id: 'ask', label: 'Ask AI' },
+                  ].map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setSideTab(t.id)}
+                      className={`rounded-lg py-1.5 text-xs font-bold transition ${
+                        sideTab === t.id
+                          ? 'bg-[#0d1c2e] text-white shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+                {sideTab === 'ask' ? (
+                  <AskPanel matchId={MATCH_ID} token={token} />
+                ) : (
+                  <ChatPanel
+                    matchId={MATCH_ID}
+                    user={user}
+                    token={token}
+                    messages={state.chatMessages}
+                    onOpenAuth={openAuth}
+                    onAuthExpired={handleAuthExpired}
+                  />
+                )}
               </div>
-              <div className={activeTab === 'ask' ? 'hidden lg:block' : 'block'}>
-                <ChatPanel
-                  matchId={MATCH_ID}
-                  user={user}
-                  token={token}
-                  messages={state.chatMessages}
-                  onOpenAuth={() => {
-                    setAuthModalMessage(null);
-                    setAuthModalOpen(true);
-                  }}
-                  onAuthExpired={handleAuthExpired}
-                />
-              </div>
+
+              {/* Compact Top 5 Leaderboard */}
+              <section className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm">
+                <div className="mb-2.5 flex items-center justify-between">
+                  <h2 className="text-sm font-bold text-slate-900">Leaderboard</h2>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('leaderboard')}
+                    className="text-[11px] font-semibold text-teal-700 hover:underline"
+                  >
+                    View all →
+                  </button>
+                </div>
+                {state.leaderboard.length === 0 ? (
+                  <p className="rounded-xl bg-slate-50 p-3 text-center text-xs text-slate-500">
+                    No scored picks in Cycle {state.match.cycleId} yet.
+                  </p>
+                ) : (
+                  <ol className="space-y-1.5">
+                    {state.leaderboard.slice(0, 5).map((entry) => {
+                      const isMe = user && entry.userId === user.id;
+                      return (
+                        <li
+                          key={entry.userId}
+                          className={`flex items-center justify-between rounded-xl px-3 py-1.5 text-xs ${
+                            isMe
+                              ? 'bg-teal-50 font-semibold text-teal-900 ring-1 ring-teal-300'
+                              : 'bg-slate-50 text-slate-700'
+                          }`}
+                        >
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span className="font-mono-num w-5 font-bold text-amber-600">
+                              #{entry.rank}
+                            </span>
+                            <span className="truncate">
+                              {entry.name}
+                              {isMe && <span className="ml-1 text-[10px] text-teal-700">(you)</span>}
+                            </span>
+                          </div>
+                          <span className="font-mono-num font-bold text-slate-900">
+                            {entry.points} pts
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                )}
+              </section>
             </aside>
           </div>
-        </main>
-      )}
+        )}
+      </main>
 
-      {/* Mobile-first bottom navigation bar (360px+) */}
-      <nav
-        aria-label="Match centre sections"
-        className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-800 bg-[#080d17]/95 backdrop-blur-md lg:hidden"
-      >
-        <div className="mx-auto grid max-w-md grid-cols-5">
-          {MOBILE_TABS.map((tab) => {
-            const active = activeTab === tab.id;
-            return (
+      {/* Clean Minimal Footer */}
+      <footer className="mt-8 border-t border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 py-5 text-xs text-slate-500 sm:flex-row sm:px-5">
+          <div className="text-center sm:text-left">
+            <span className="font-bold text-slate-800">Krikbuzz Live</span> · Simulated T20 match centre with fictional teams (<span className="font-medium">Azure Strikers</span> vs <span className="font-medium">Ember Titans</span>).
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-4">
+            {['live', 'scorecard', 'leaderboard', 'chat', 'ask'].map((id) => (
               <button
-                key={tab.id}
+                key={id}
                 type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`relative py-3 text-[11px] font-semibold transition ${
-                  active ? 'text-teal-300' : 'text-slate-400 hover:text-white'
-                }`}
+                onClick={() => {
+                  setActiveTab(id);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="capitalize transition hover:text-teal-700"
               >
-                {active && (
-                  <span className="absolute left-1/4 right-1/4 top-0 h-0.5 rounded-full bg-teal-400" />
-                )}
-                {tab.label}
+                {id === 'ask' ? 'Ask AI' : id}
               </button>
-            );
-          })}
+            ))}
+          </div>
         </div>
-      </nav>
+      </footer>
 
       <AuthModal
         open={authModalOpen}

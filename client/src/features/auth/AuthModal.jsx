@@ -38,27 +38,27 @@ export default function AuthModal({ open, onClose, onAuthenticated, initialMessa
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="auth-modal-title"
     >
-      <div className="w-full max-w-sm rounded-2xl border border-slate-700 bg-[#0d1422] p-6 shadow-2xl">
+      <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
         <div className="flex items-center justify-between">
-          <h2 id="auth-modal-title" className="text-lg font-bold text-white">
+          <h2 id="auth-modal-title" className="text-lg font-bold text-slate-900">
             {mode === 'login' ? 'Sign in to Krikbuzz' : 'Create Fan Account'}
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close sign in dialog"
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
           >
             ✕
           </button>
         </div>
 
-        <div className="mt-4 grid grid-cols-2 rounded-xl border border-slate-800 bg-slate-900 p-1">
+        <div className="mt-4 grid grid-cols-2 rounded-xl bg-slate-100 p-1">
           {['login', 'signup'].map((m) => (
             <button
               key={m}
@@ -68,7 +68,7 @@ export default function AuthModal({ open, onClose, onAuthenticated, initialMessa
                 setError(null);
               }}
               className={`rounded-lg py-1.5 text-xs font-semibold transition ${
-                mode === m ? 'bg-teal-500 text-slate-950' : 'text-slate-400 hover:text-white'
+                mode === m ? 'bg-[#0d1c2e] text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               {m === 'login' ? 'Log in' : 'Sign up'}
@@ -79,7 +79,7 @@ export default function AuthModal({ open, onClose, onAuthenticated, initialMessa
         <form onSubmit={handleSubmit} className="mt-4 space-y-3">
           {mode === 'signup' && (
             <div>
-              <label htmlFor="auth-name" className="mb-1 block text-xs font-medium text-slate-300">
+              <label htmlFor="auth-name" className="mb-1 block text-xs font-medium text-slate-700">
                 Display name
               </label>
               <input
@@ -90,14 +90,14 @@ export default function AuthModal({ open, onClose, onAuthenticated, initialMessa
                 maxLength={80}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
                 placeholder="Asha Reddy"
               />
             </div>
           )}
 
           <div>
-            <label htmlFor="auth-email" className="mb-1 block text-xs font-medium text-slate-300">
+            <label htmlFor="auth-email" className="mb-1 block text-xs font-medium text-slate-700">
               Email
             </label>
             <input
@@ -107,13 +107,13 @@ export default function AuthModal({ open, onClose, onAuthenticated, initialMessa
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white"
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
               placeholder="fan@example.com"
             />
           </div>
 
           <div>
-            <label htmlFor="auth-password" className="mb-1 block text-xs font-medium text-slate-300">
+            <label htmlFor="auth-password" className="mb-1 block text-xs font-medium text-slate-700">
               Password
             </label>
             <input
@@ -124,7 +124,7 @@ export default function AuthModal({ open, onClose, onAuthenticated, initialMessa
               autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white"
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
               placeholder="Minimum 8 characters"
             />
           </div>
@@ -132,7 +132,7 @@ export default function AuthModal({ open, onClose, onAuthenticated, initialMessa
           {error && (
             <p
               role="alert"
-              className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200"
+              className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700 ring-1 ring-rose-200"
             >
               {error}
             </p>
@@ -141,7 +141,7 @@ export default function AuthModal({ open, onClose, onAuthenticated, initialMessa
           <button
             type="submit"
             disabled={busy}
-            className="w-full rounded-xl bg-teal-500 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-teal-400 disabled:opacity-50"
+            className="w-full rounded-xl bg-teal-600 py-2.5 text-sm font-bold text-white transition hover:bg-teal-500 disabled:opacity-50"
           >
             {busy ? 'Please wait…' : mode === 'login' ? 'Log in' : 'Create account'}
           </button>

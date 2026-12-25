@@ -35,12 +35,17 @@ export function useMatchSocket({
   }, [onReplayComplete, onPolicyReset]);
 
   useEffect(() => {
-    const target = Math.max(lastAppliedSeq || 0, initialSince || 0);
-    if (target > cursorRef.current) {
-      cursorRef.current = target;
+    // Allow downward reset ONLY when initialSince explicitly jumps back after a 1008 policy reset
+    if (lastAppliedSeq === initialSince && initialSince !== cursorRef.current) {
+      cursorRef.current = initialSince || 0;
+    } else {
+      const target = Math.max(lastAppliedSeq || 0, initialSince || 0);
+      if (target > cursorRef.current) {
+        cursorRef.current = target;
+      }
     }
     matchRef.current = matchSnapshot;
-    if (matchSnapshot && target >= 0) {
+    if (matchSnapshot && cursorRef.current >= 0) {
       saveSnapshotCursor(matchId, { lastSeq: cursorRef.current, match: matchSnapshot });
     }
   }, [matchId, lastAppliedSeq, initialSince, matchSnapshot]);

@@ -2,7 +2,7 @@
 
 @layer base {
   :root {
-    color-scheme: dark;
+    color-scheme: light;
     font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
   }
 
@@ -12,7 +12,7 @@
   }
 
   *:focus-visible {
-    outline: 2px solid #14b8a6;
+    outline: 2px solid #0d9488;
     outline-offset: 2px;
   }
 }
@@ -20,11 +20,11 @@
 @keyframes pop-in {
   0% {
     opacity: 0;
-    transform: translateY(-6px) scale(0.97);
+    transform: translateY(-4px);
   }
   100% {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateY(0);
   }
 }
 
@@ -33,12 +33,12 @@
     opacity: 1;
   }
   50% {
-    opacity: 0.45;
+    opacity: 0.4;
   }
 }
 
 .animate-pop-in {
-  animation: pop-in 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: pop-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 .animate-pulse-soft {
@@ -52,7 +52,6 @@
   }
 }
 
-/* Subtle custom scrollbars for split panels */
 .scroll-slim::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -61,9 +60,9 @@
   background: transparent;
 }
 .scroll-slim::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.22);
+  background: rgba(15, 23, 42, 0.16);
   border-radius: 9999px;
 }
 .scroll-slim::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.38);
+  background: rgba(15, 23, 42, 0.3);
 }
