@@ -316,6 +316,16 @@ outboxSchema.index(
   { status: 1, nextAttemptAt: 1, claimedUntil: 1 },
   { name: 'idx_outbox_dispatch' }
 );
+// Auto-clean only PUBLISHED outbox rows after 24h to preserve free-tier Atlas storage
+// (NEVER TTL the authoritative `balls` collection!)
+outboxSchema.index(
+  { createdAt: 1 },
+  {
+    name: 'ttl_outbox_published_24h',
+    expireAfterSeconds: 86400,
+    partialFilterExpression: { status: 'published' },
+  }
+);
 
 const aiJobSchema = new mongoose.Schema(
   {
@@ -353,6 +363,15 @@ aiJobSchema.index(
 aiJobSchema.index(
   { status: 1, nextAttemptAt: 1, claimedUntil: 1 },
   { name: 'idx_ai_jobs_claim' }
+);
+// Auto-clean finished AI job docs after 24h (commentary text is already persisted on `balls`)
+aiJobSchema.index(
+  { updatedAt: 1 },
+  {
+    name: 'ttl_ai_jobs_finished_24h',
+    expireAfterSeconds: 86400,
+    partialFilterExpression: { status: { $in: ['done', 'fallback', 'failed'] } },
+  }
 );
 
 const summarySchema = new mongoose.Schema(

@@ -31,6 +31,7 @@ export function createWsHub({
   pollIntervalMs = POLL_RECOVERY_INTERVAL_MS,
   heartbeatIntervalMs = HEARTBEAT_INTERVAL_MS,
   maxBufferedBytes = MAX_BUFFERED_BYTES,
+  onClientConnected = null,
 } = {}) {
   const wss = new WebSocketServer({
     noServer: true,
@@ -310,6 +311,7 @@ export function createWsHub({
 
     // CRITICAL: register BEFORE awaiting MongoDB so concurrent signals raise session.pending
     state.sessions.add(session);
+    if (onClientConnected) onClientConnected(matchId);
 
     ws.on('pong', () => {
       session.isAlive = true;

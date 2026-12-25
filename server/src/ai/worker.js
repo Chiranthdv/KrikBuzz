@@ -27,10 +27,12 @@ export function createAiWorker({
   concurrency = 3,
   timeoutMs = 6000,
   onJobPublished = null,
+  isActive = () => true,
 } = {}) {
   let running = false;
   let timer = null;
   let activeCount = 0;
+  let sleeping = false;
 
   async function processCommentaryJob(job) {
     const ball = await BallModel.findOne({ matchId: job.matchId, seq: job.seq }).lean();
@@ -263,6 +265,21 @@ export function createAiWorker({
     running = true;
     const loop = async () => {
       if (!running) return;
+      if (!isActive()) {
+        if (!sleeping) {
+          sleeping = true;
+          logger.info('AI worker paused (idle — no active viewers)');
+        }
+        if (running) {
+          timer = setTimeout(loop, 2500);
+          timer.unref?.();
+        }
+        return;
+      }
+      if (sleeping) {
+        sleeping = false;
+        logger.info('AI worker resumed (viewer active)');
+      }
       try {
         await drain(concurrency * 2);
       } catch (err) {

@@ -22,6 +22,7 @@ const envSchema = z.object({
   SIMULATOR_ENABLED: booleanFromString.default(true),
   WORKER_ENABLED: booleanFromString.default(true),
   BALL_INTERVAL_MS: z.coerce.number().int().min(200).max(60000).default(2500),
+  IDLE_PAUSE_MS: z.coerce.number().int().min(0).max(3600000).default(90000),
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(10),
   AUTH_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).default(60000),
   CHAT_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(5),

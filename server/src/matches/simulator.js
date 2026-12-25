@@ -95,6 +95,7 @@ export function createMatchSimulator({
   useLease = true,
   leaseMs = 15000,
   onOverSettlementDue = null,
+  isActive = () => true,
 } = {}) {
   const leaseManager = createLeaseManager({ leaseMs });
   let running = false;
@@ -102,6 +103,7 @@ export function createMatchSimulator({
   let inFlight = false;
   let wakeRequested = false;
   let nextDueMono = 0;
+  let sleeping = false;
 
   async function commitOneDelivery({ commandId = null, forcedOutcomeKey = null } = {}) {
     let leaseEpoch = null;
@@ -388,6 +390,22 @@ export function createMatchSimulator({
 
   async function runTick() {
     if (inFlight) return;
+    if (!isActive()) {
+      if (!sleeping) {
+        sleeping = true;
+        logger.info('Simulator paused (idle — no active viewers or recent requests)', { matchId });
+      }
+      if (running) {
+        timer = setTimeout(runTick, 2000);
+        timer.unref?.();
+      }
+      return;
+    }
+    if (sleeping) {
+      sleeping = false;
+      nextDueMono = performance.now();
+      logger.info('Simulator resumed (viewer/request active)', { matchId });
+    }
     inFlight = true;
     wakeRequested = false;
     try {

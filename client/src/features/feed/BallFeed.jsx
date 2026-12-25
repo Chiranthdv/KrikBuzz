@@ -98,9 +98,6 @@ export default function BallFeed({ match, balls, summaries, onLoadOlder, loading
                         <span className="font-mono-num text-[11px] font-semibold text-teal-300">
                           {ball.scoreAfter?.runs}/{ball.scoreAfter?.wickets} ({ball.scoreAfter?.overs})
                         </span>
-                        <span className="font-mono-num text-[10px] text-slate-500">
-                          #{ball.seq}
-                        </span>
                       </div>
                     </div>
 

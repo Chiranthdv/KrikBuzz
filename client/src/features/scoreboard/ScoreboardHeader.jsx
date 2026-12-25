@@ -17,11 +17,39 @@ export function buildPlayerMap(teams = []) {
   return map;
 }
 
+/**
+ * Group recent deliveries into CREX / Cricbuzz-style overs:
+ * - Shows previous completed over (when available in the same cycle & innings)
+ * - Separated by `/`
+ * - Current over shows bowled deliveries + empty dashed slots for remaining legal balls
+ */
+function buildOverStrip(balls = [], match) {
+  if (!match) return { prevOver: null, currentOver: { over: 1, balls: [], emptySlots: 6 } };
+  const cycleId = match.cycleId;
+  const innings = match.innings;
+  const sameInnings = balls.filter((b) => b.cycleId === cycleId && b.innings === innings);
+
+  const legalBalls = match.score?.legalBalls || 0;
+  // Active over is floor(legalBalls / 6) + 1 (clamped to 20)
+  const currentOverNum = Math.min(20, Math.floor(legalBalls / 6) + 1);
+  const currentBalls = sameInnings.filter((b) => b.over === currentOverNum);
+  const legalInCurrent = currentBalls.filter((b) => b.isLegal).length;
+  const emptySlots = Math.max(0, 6 - legalInCurrent);
+
+  const prevOverNum = currentOverNum - 1;
+  const prevBalls =
+    prevOverNum >= 1 ? sameInnings.filter((b) => b.over === prevOverNum) : [];
+
+  return {
+    prevOver: prevBalls.length > 0 ? { over: prevOverNum, balls: prevBalls } : null,
+    currentOver: { over: currentOverNum, balls: currentBalls, emptySlots },
+  };
+}
+
 export default function ScoreboardHeader({
   match,
   balls,
   wsStatus,
-  lastUpdatedAt,
   user,
   onOpenAuth,
   onLogout,
@@ -32,7 +60,7 @@ export default function ScoreboardHeader({
   const battingTeam = match?.innings === 2 ? teams[1] : teams[0];
   const bowlingTeam = match?.innings === 2 ? teams[0] : teams[1];
   const playerMap = buildPlayerMap(teams);
-  const recentBalls = balls.slice(-6).reverse();
+  const overStrip = buildOverStrip(balls, match);
   const score = match?.score || { runs: 0, wickets: 0, overs: '0.0', runRate: 0 };
   const freeHit = Boolean(match?.inningsState?.freeHit);
   const striker = playerMap.get(match?.inningsState?.strikerId);
@@ -173,13 +201,13 @@ export default function ScoreboardHeader({
                 )}
               </div>
               <span className="text-[11px] text-slate-400">
-                Cycle {match?.cycleId ?? 1} · Inn {match?.innings ?? 1} · Seq #{match?.lastSeq ?? 0}
+                Cycle {match?.cycleId ?? 1} · Innings {match?.innings ?? 1}
               </span>
             </div>
           </div>
 
-          {/* Right side: target/result + recent ball chips */}
-          <div className="flex flex-wrap items-center justify-between gap-2 md:justify-end">
+          {/* Right side: target/result + CREX-style over-by-over ball strip */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 md:justify-end">
             <div className="min-w-0 text-[11px] text-slate-300">
               {match?.status === 'cycle_break' && match?.lastResult ? (
                 <span className="font-semibold text-amber-300">{match.lastResult}</span>
@@ -198,30 +226,59 @@ export default function ScoreboardHeader({
                   {bowler ? ` · ${bowler.name}` : ''}
                 </span>
               )}
-              {lastUpdatedAt && (
-                <div className="text-[10px] text-slate-500">
-                  Updated {new Date(lastUpdatedAt).toLocaleTimeString([], { hour12: false })}
-                </div>
-              )}
             </div>
 
-            <div className="flex shrink-0 items-center gap-1" aria-label="Recent deliveries">
-              {recentBalls.length === 0 ? (
-                <span className="text-[11px] text-slate-500">Waiting…</span>
-              ) : (
-                recentBalls.map((b) => {
+            <div
+              className="flex max-w-full items-center gap-1.5 overflow-x-auto scroll-slim py-0.5"
+              aria-label={`Over ${overStrip.currentOver.over} deliveries`}
+            >
+              {/* Previous completed over (shown on tablet/desktop separated by '/') */}
+              {overStrip.prevOver && (
+                <div className="hidden items-center gap-1 opacity-70 sm:flex" title={`Over ${overStrip.prevOver.over} (completed)`}>
+                  <span className="font-mono-num mr-0.5 text-[10px] font-semibold text-slate-500">
+                    O{overStrip.prevOver.over}
+                  </span>
+                  {overStrip.prevOver.balls.map((b) => {
+                    const chip = formatBallChip(b);
+                    return (
+                      <span
+                        key={b.seq}
+                        className={`font-mono-num flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[10px] ring-1 ${chip.cls}`}
+                      >
+                        {chip.label}
+                      </span>
+                    );
+                  })}
+                  <span className="mx-1 select-none text-sm font-bold text-slate-600" aria-hidden="true">
+                    /
+                  </span>
+                </div>
+              )}
+
+              {/* Current active over: bowled deliveries + empty dashed slots */}
+              <div className="flex shrink-0 items-center gap-1" title={`Over ${overStrip.currentOver.over} (current)`}>
+                <span className="font-mono-num mr-0.5 text-[10px] font-bold text-teal-400">
+                  O{overStrip.currentOver.over}
+                </span>
+                {overStrip.currentOver.balls.map((b) => {
                   const chip = formatBallChip(b);
                   return (
                     <span
                       key={b.seq}
-                      title={`Ball #${b.seq} (${b.over}.${b.ball})`}
-                      className={`font-mono-num flex h-7 w-7 items-center justify-center rounded-md text-[11px] ring-1 ${chip.cls}`}
+                      className={`font-mono-num flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[11px] ring-1 ${chip.cls}`}
                     >
                       {chip.label}
                     </span>
                   );
-                })
-              )}
+                })}
+                {Array.from({ length: overStrip.currentOver.emptySlots }).map((_, idx) => (
+                  <span
+                    key={`empty-${overStrip.currentOver.over}-${idx}`}
+                    aria-label="Upcoming ball"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-dashed border-slate-700/90 bg-slate-900/50"
+                  />
+                ))}
+              </div>
             </div>
           </div>
         </div>

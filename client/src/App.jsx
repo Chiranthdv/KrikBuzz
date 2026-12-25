@@ -207,7 +207,6 @@ export default function App() {
         match={state.match}
         balls={state.balls}
         wsStatus={wsStatus}
-        lastUpdatedAt={state.lastUpdatedAt}
         user={user}
         onOpenAuth={() => setAuthModalOpen(true)}
         onLogout={handleLogout}

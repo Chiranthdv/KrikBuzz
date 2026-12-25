@@ -43,6 +43,24 @@ async function main() {
   let simulator = null;
   let worker = null;
 
+  // Demand-driven idle sleep: run simulator/AI worker while viewers are connected
+  // OR within IDLE_PAUSE_MS after any /api/matches request (preserves free-tier quotas!).
+  let lastActivityAt = Date.now();
+  const markActive = () => {
+    lastActivityAt = Date.now();
+    if (simulator) simulator.wake();
+    if (worker) worker.wake();
+  };
+  const isActive = () => {
+    if (config.IDLE_PAUSE_MS === 0) return true;
+    const connectedClients = hub ? hub.getStats().totalClients : 0;
+    if (connectedClients > 0) {
+      lastActivityAt = Date.now();
+      return true;
+    }
+    return Date.now() - lastActivityAt <= config.IDLE_PAUSE_MS;
+  };
+
   const outbox = createOutboxDispatcher({
     redisPublisher: redisReady ? redis.publisher : null,
     onLocalEvent: (event) => {
@@ -54,8 +72,9 @@ async function main() {
     config,
     redisClient: redis.command,
     llmProvider,
+    onActivity: markActive,
     onSimulateEnqueued: () => {
-      if (simulator) simulator.wake();
+      markActive();
     },
     onMessageCommitted: () => {
       outbox.wake();
@@ -74,6 +93,8 @@ async function main() {
       return {
         uptimeSeconds: Math.floor(process.uptime()),
         redisConnected: Boolean(redis.command.isReady),
+        idleSleepActive: !isActive(),
+        idlePauseMs: config.IDLE_PAUSE_MS,
         match: match
           ? { id: match._id, cycleId: match.cycleId, lastSeq: match.lastSeq, lastBallAgeMs }
           : null,
@@ -93,6 +114,7 @@ async function main() {
   hub = createWsHub({
     httpServer: server,
     allowedOrigins: config.ALLOWED_ORIGINS,
+    onClientConnected: () => markActive(),
   });
 
   let unsubscribeRedis = async () => {};
@@ -106,6 +128,7 @@ async function main() {
     simulator = createMatchSimulator({
       matchId: DEMO_MATCH_ID,
       intervalMs: config.BALL_INTERVAL_MS,
+      isActive,
       onCommitted: () => {
         outbox.wake();
         if (worker) worker.wake();
@@ -122,6 +145,7 @@ async function main() {
     worker = createAiWorker({
       llmProvider,
       timeoutMs: config.LLM_TIMEOUT_MS,
+      isActive,
       onJobPublished: () => outbox.wake(),
     });
     worker.start();

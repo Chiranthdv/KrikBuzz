@@ -22,6 +22,7 @@ export function createApp({
   llmProvider = null,
   onSimulateEnqueued = null,
   onMessageCommitted = null,
+  onActivity = null,
   getMetrics = null,
   clientDistPath = DEFAULT_CLIENT_DIST,
 }) {
@@ -81,6 +82,14 @@ export function createApp({
       } catch (err) {
         next(err);
       }
+    });
+  }
+
+  // Wake idle simulator/worker whenever any viewer or evaluator hits /api/matches
+  if (onActivity) {
+    app.use('/api/matches', (_req, _res, next) => {
+      onActivity();
+      next();
     });
   }
 

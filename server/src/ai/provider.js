@@ -53,8 +53,15 @@ export function createLlmProvider({
   function recordFailure(workload, retryAfterSeconds = 0) {
     const c = getCircuit(workload);
     c.failures += 1;
+    // Give background commentary a longer cooldown on 429 so free-tier quota
+    // stays available for user-facing chat moderation and Ask Q&A.
+    const min429CooldownMs = workload === 'commentary' ? 45000 : 10000;
     if (retryAfterSeconds > 0) {
-      c.openUntil = Date.now() + Math.min(60000, retryAfterSeconds * 1000);
+      const waitMs = Math.max(
+        retryAfterSeconds * 1000,
+        workload === 'commentary' ? min429CooldownMs : 0
+      );
+      c.openUntil = Date.now() + Math.min(120000, waitMs);
     } else if (c.failures >= failureThreshold) {
       c.openUntil = Date.now() + cooldownMs;
       logger.warn('LLM circuit breaker opened', { workload, openForMs: cooldownMs });
