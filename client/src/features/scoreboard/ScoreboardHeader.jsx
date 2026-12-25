@@ -36,13 +36,16 @@ function buildOverStrip(balls = [], match) {
   const legalInCurrent = currentBalls.filter((b) => b.isLegal).length;
   const emptySlots = Math.max(0, 6 - legalInCurrent);
 
+  const currentRuns = currentBalls.reduce((sum, b) => sum + (b.runs || 0), 0);
+
   const prevOverNum = currentOverNum - 1;
   const prevBalls =
     prevOverNum >= 1 ? sameInnings.filter((b) => b.over === prevOverNum) : [];
+  const prevRuns = prevBalls.reduce((sum, b) => sum + (b.runs || 0), 0);
 
   return {
-    prevOver: prevBalls.length > 0 ? { over: prevOverNum, balls: prevBalls } : null,
-    currentOver: { over: currentOverNum, balls: currentBalls, emptySlots },
+    prevOver: prevBalls.length > 0 ? { over: prevOverNum, balls: prevBalls, runs: prevRuns } : null,
+    currentOver: { over: currentOverNum, balls: currentBalls, emptySlots, runs: currentRuns },
   };
 }
 
@@ -234,9 +237,12 @@ export default function ScoreboardHeader({
             >
               {/* Previous completed over (shown on tablet/desktop separated by '/') */}
               {overStrip.prevOver && (
-                <div className="hidden items-center gap-1 opacity-70 sm:flex" title={`Over ${overStrip.prevOver.over} (completed)`}>
-                  <span className="font-mono-num mr-0.5 text-[10px] font-semibold text-slate-500">
-                    O{overStrip.prevOver.over}
+                <div
+                  className="hidden items-center gap-1 opacity-75 sm:flex"
+                  title={`Over ${overStrip.prevOver.over} completed (${overStrip.prevOver.runs} runs)`}
+                >
+                  <span className="mr-0.5 whitespace-nowrap text-[10px] font-semibold text-slate-400">
+                    Ov {overStrip.prevOver.over}
                   </span>
                   {overStrip.prevOver.balls.map((b) => {
                     const chip = formatBallChip(b);
@@ -249,16 +255,22 @@ export default function ScoreboardHeader({
                       </span>
                     );
                   })}
-                  <span className="mx-1 select-none text-sm font-bold text-slate-600" aria-hidden="true">
+                  <span className="font-mono-num ml-0.5 rounded bg-slate-800/90 px-1 py-0.5 text-[10px] font-bold text-slate-300">
+                    ={overStrip.prevOver.runs}
+                  </span>
+                  <span className="mx-1.5 select-none text-sm font-bold text-slate-600" aria-hidden="true">
                     /
                   </span>
                 </div>
               )}
 
               {/* Current active over: bowled deliveries + empty dashed slots */}
-              <div className="flex shrink-0 items-center gap-1" title={`Over ${overStrip.currentOver.over} (current)`}>
-                <span className="font-mono-num mr-0.5 text-[10px] font-bold text-teal-400">
-                  O{overStrip.currentOver.over}
+              <div
+                className="flex shrink-0 items-center gap-1"
+                title={`Over ${overStrip.currentOver.over} in progress (${overStrip.currentOver.runs} runs)`}
+              >
+                <span className="mr-0.5 whitespace-nowrap text-[10px] font-bold text-teal-400">
+                  Ov {overStrip.currentOver.over}
                 </span>
                 {overStrip.currentOver.balls.map((b) => {
                   const chip = formatBallChip(b);
@@ -278,6 +290,11 @@ export default function ScoreboardHeader({
                     className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-dashed border-slate-700/90 bg-slate-900/50"
                   />
                 ))}
+                {overStrip.currentOver.balls.length > 0 && (
+                  <span className="font-mono-num ml-0.5 rounded bg-teal-500/15 px-1.5 py-0.5 text-[10px] font-bold text-teal-300">
+                    ={overStrip.currentOver.runs}
+                  </span>
+                )}
               </div>
             </div>
           </div>

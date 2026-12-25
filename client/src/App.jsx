@@ -168,7 +168,9 @@ export default function App() {
   async function handleLoadOlder() {
     setLoadingOlder(true);
     try {
-      const { data } = await api.getBallsSince(MATCH_ID, Math.max(0, state.lastAppliedSeq - 60));
+      const oldestSeq = state.balls.length > 0 ? state.balls[0].seq : state.lastAppliedSeq;
+      const fromSeq = Math.max(0, oldestSeq - 40);
+      const { data } = await api.getBallsSince(MATCH_ID, fromSeq);
       dispatch({ type: 'SET_HISTORY_BALLS', balls: data.balls });
     } catch {
       // Ignore transient error
