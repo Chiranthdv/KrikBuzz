@@ -11,7 +11,7 @@
     "seed:admin": "node src/scripts/seed-admin.js",
     "test": "vitest run",
     "test:unit": "vitest run src/tests/unit",
-    "test:integration": "vitest run src/tests/integration",
+    "test:integration": "vitest run src/tests/integration --no-file-parallelism",
     "lint": "eslint src"
   },
   "dependencies": {
